@@ -154,13 +154,20 @@ def import_module_at_path(
     spec = importlib.util.spec_from_file_location(module_name, src_path)
     if spec is None:
         raise ValueError(f"Could not import module {module_name} from {src_path}")
-    if context is not None:
-        sys.path.insert(0, str(context.absolute()))
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)  # type: ignore
-    if context is not None:
-        sys.path.pop(0)
-    return module
+    context_path = str(context.absolute()) if context is not None else None
+    if context_path is not None:
+        sys.path.insert(0, context_path)
+    try:
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)  # type: ignore
+        return module
+    finally:
+        if context_path is not None:
+            # Remove our temporary entry, not a path added by the hook.
+            for index, entry in enumerate(sys.path):
+                if entry is context_path:
+                    del sys.path[index]
+                    break
 
 
 def normalize_file_permissions(st_mode: int) -> int:
