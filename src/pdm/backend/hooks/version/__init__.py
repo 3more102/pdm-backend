@@ -148,12 +148,14 @@ class DynamicVersionBuildHook:
         except ValueError:
             if fallback_version is not None:
                 warnings.warn(_fallback_version_warning.format(source), PDMWarning)
-                return Version(fallback_version)
-            raise ConfigError(
-                f"Invalid version {version}, it must comply with PEP 440. \n"
-                "You can still specify the version via environment variable "
-                "`PDM_BUILD_SCM_VERSION`, or specify `fallback_version` config."
-            )
+                version = fallback_version
+                parsed_version = Version(version)
+            else:
+                raise ConfigError(
+                    f"Invalid version {version}, it must comply with PEP 440. \n"
+                    "You can still specify the version via environment variable "
+                    "`PDM_BUILD_SCM_VERSION`, or specify `fallback_version` config."
+                )
         self._write_version(context, version, write_to, write_template)
         return parsed_version
 
@@ -192,7 +194,7 @@ class DynamicVersionBuildHook:
         if version is None:
             if fallback_version is not None:
                 warnings.warn(_fallback_version_warning.format("call"), PDMWarning)
-                return Version(fallback_version)
+                version = fallback_version
             else:
                 raise ConfigError(
                     "Cannot get version from the call, you can specify fallback version via `fallback_version` config."
