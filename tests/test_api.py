@@ -375,6 +375,37 @@ def test_build_editable_src(dist: Path, fixture_project: Path) -> None:
         )
 
 
+@pytest.mark.parametrize("name", ["demo-src-package-include"])
+def test_build_editable_keeps_prefix_sibling_data(
+    dist: Path, fixture_project: Path
+) -> None:
+    # This directory is included but is not a Python package. Its name merely
+    # starts with the name of a proxied package.
+    prefix_file = fixture_project / "sub" / "my_package.txt"
+    prefix_file.write_text("standalone", encoding="utf-8")
+    prefix_dir = fixture_project / "sub" / "my_package_extra"
+    prefix_dir.mkdir()
+    (prefix_dir / "payload.txt").write_text("sibling", encoding="utf-8")
+
+    wheel_name = api.build_wheel((dist / "normal").as_posix())
+    editable_name = api.build_editable((dist / "editable").as_posix())
+    expected = {
+        "my_package.txt": b"standalone",
+        "my_package_extra/payload.txt": b"sibling",
+    }
+    with (
+        zipfile.ZipFile(dist / "normal" / wheel_name) as regular,
+        zipfile.ZipFile(dist / "editable" / editable_name) as editable,
+    ):
+        for name, content in expected.items():
+            assert regular.read(name) == content
+        assert expected.keys() <= set(editable.namelist())
+        for name, content in expected.items():
+            assert editable.read(name) == content
+        assert "my_package/data.json" in regular.namelist()
+        assert "my_package/data.json" not in editable.namelist()
+
+
 @pytest.mark.parametrize("name", ["demo-pep420-package"])
 def test_build_editable_pep420(dist: Path, fixture_project: Path) -> None:
     with pytest.warns(UserWarning) as recorded:
