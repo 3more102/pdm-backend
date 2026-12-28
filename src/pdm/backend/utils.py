@@ -188,7 +188,7 @@ def patch_sys_path(path: str | Path) -> Generator[None]:
         sys.path[:] = old_path
 
 
-_attr_regex = re.compile(r"([\w.]+):([\w.]+)\s*(\([^)]+\))?")
+_attr_regex = re.compile(r"([\w.]+):([\w.]+)\s*(\(.*\))?\s*", re.DOTALL)
 
 
 def evaluate_module_attribute(
@@ -204,21 +204,30 @@ def evaluate_module_attribute(
     else:
         cm = patch_sys_path(context)  # type: ignore[assignment]
 
-    matched = _attr_regex.match(expression)
+    matched = _attr_regex.fullmatch(expression)
     if matched is None:
         raise ConfigError(
             "Invalid expression, must be in the format of `module:attribute`."
         )
+    args_group = matched.group(3)
+    args = ()
+    if args_group:
+        # Parse a call's argument list rather than adding a comma to text.
+        # Nested literals, trailing commas and empty calls are valid syntax.
+        try:
+            call = ast.parse("getter" + args_group, mode="eval").body
+            if (
+                not isinstance(call, ast.Call)
+                or not isinstance(call.func, ast.Name)
+                or call.func.id != "getter"
+                or call.keywords
+            ):
+                raise ValueError("Expected positional literal arguments")
+            args = tuple(ast.literal_eval(arg) for arg in call.args)
+        except (SyntaxError, ValueError) as e:
+            raise ConfigError("Invalid positional literal arguments") from e
     with cm:
         module = importlib.import_module(matched.group(1))
         attrs = matched.group(2).split(".")
         obj: Any = functools.reduce(getattr, attrs, module)
-        args_group = matched.group(3)
-        if args_group:
-            # make tuple
-            args_group = args_group.strip()[:-1] + ",)"
-            args = ast.literal_eval(args_group)
-
-        else:
-            args = ()
         return obj, args
