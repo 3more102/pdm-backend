@@ -83,6 +83,9 @@ def find_packages_iter(
         Given a list of patterns, return a callable that will be true only if
         the input matches at least one of the patterns.
         """
+        # Each discovered package must see the same patterns, even if the input
+        # is a single-use iterable such as a generator.
+        patterns = tuple(patterns)
         return lambda name: any(fnmatchcase(name, pat=pat) for pat in patterns)
 
     fexclude, finclude = _build_filter(exclude), _build_filter(include)
