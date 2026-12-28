@@ -36,6 +36,20 @@ def is_same_or_descendant_path(target: str, path: str) -> bool:
         return False
 
 
+def _path_weight(pathname: str) -> tuple[int, int]:
+    """Return a two-element tuple [part_num, concrete_level]"""
+    pathname_parts = Path(pathname).parts
+    wildcard_count = 0
+    if glob.has_magic(pathname):
+        for part in pathname_parts:
+            if part == "**":
+                wildcard_count += 2
+            elif glob.has_magic(part):
+                wildcard_count += 1
+    # The concrete level is the opposite of wildcard_count
+    return len(pathname_parts), -wildcard_count
+
+
 def _merge_globs(
     include_globs: dict[str, str], excludes_globs: dict[str, str]
 ) -> tuple[list[str], list[str]]:
@@ -48,23 +62,10 @@ def _merge_globs(
     3. If both have the same part number and concrete level, *excludes* wins
     """
 
-    def path_weight(pathname: str) -> tuple[int, int]:
-        """Return a two-element tuple [part_num, concrete_level]"""
-        pathname_parts = Path(pathname).parts
-        wildcard_count = 0
-        if glob.has_magic(pathname):
-            for part in pathname_parts:
-                if part == "**":
-                    wildcard_count += 2
-                elif glob.has_magic(part):
-                    wildcard_count += 1
-        # The concrete level is the opposite of wildcard_count
-        return len(pathname_parts), -wildcard_count
-
     includes = []
     for path, key in include_globs.items():
         if path in excludes_globs:
-            if path_weight(key) <= path_weight(excludes_globs[path]):
+            if _path_weight(key) <= _path_weight(excludes_globs[path]):
                 continue  # Exclude wins
             else:
                 del excludes_globs[path]  # Include wins
@@ -311,17 +312,19 @@ class Builder:
 
     def _get_include_and_exclude_paths(self) -> tuple[list[str], list[str]]:
         includes, excludes = self._get_include_and_exclude()
-        include_globs = {
-            os.path.normpath(path): key
-            for key in includes
-            for path in glob.iglob(key, recursive=True)
-        }
 
-        excludes_globs = {
-            os.path.normpath(path): key
-            for key in excludes
-            for path in glob.iglob(key, recursive=True)
-        }
+        def strongest_matches(patterns: Iterable[str]) -> dict[str, str]:
+            matches: dict[str, str] = {}
+            for key in patterns:
+                for path in glob.iglob(key, recursive=True):
+                    normalized = os.path.normpath(path)
+                    previous = matches.get(normalized)
+                    if previous is None or _path_weight(key) > _path_weight(previous):
+                        matches[normalized] = key
+            return matches
+
+        include_globs = strongest_matches(includes)
+        excludes_globs = strongest_matches(excludes)
 
         include_paths, exclude_paths = _merge_globs(include_globs, excludes_globs)
         return sorted(include_paths), sorted(exclude_paths)
