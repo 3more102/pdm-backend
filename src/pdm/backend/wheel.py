@@ -145,27 +145,27 @@ class WheelBuilder(Builder):
     ) -> Path:
         records: list[RecordEntry] = []
         fd, temp_name = tempfile.mkstemp(suffix=".whl")
-        st_mode = os.stat(temp_name).st_mode
-        new_mode = normalize_file_permissions(st_mode)
-        os.chmod(temp_name, new_mode)
+        try:
+            with os.fdopen(fd, "w+b") as fp:
+                st_mode = os.stat(temp_name).st_mode
+                new_mode = normalize_file_permissions(st_mode)
+                os.chmod(temp_name, new_mode)
+                with zipfile.ZipFile(fp, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                    for rel_path, full_path in files:
+                        records.append(self._add_file_to_zip(zf, rel_path, full_path))
+                    self._write_record(zf, records)
 
-        with (
-            os.fdopen(fd, "w+b") as fp,
-            zipfile.ZipFile(fp, "w", compression=zipfile.ZIP_DEFLATED) as zf,
-        ):
-            for rel_path, full_path in files:
-                records.append(self._add_file_to_zip(zf, rel_path, full_path))
-            self._write_record(zf, records)
+            name_version = self.name_version
+            if self.build_number:
+                name_version = f"{name_version}-{self.build_number}"
 
-        name_version = self.name_version
-        if self.build_number:
-            name_version = f"{name_version}-{self.build_number}"
-
-        target = context.dist_dir / f"{name_version}-{self.tag}.whl"
-        if target.exists():
-            target.unlink()
-        shutil.move(temp_name, target)
-        return target
+            target = context.dist_dir / f"{name_version}-{self.tag}.whl"
+            if target.exists():
+                target.unlink()
+            shutil.move(temp_name, target)
+            return target
+        finally:
+            Path(temp_name).unlink(missing_ok=True)
 
     @property
     def name_version(self) -> str:
