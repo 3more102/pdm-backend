@@ -125,6 +125,7 @@ class WheelBuilder(Builder):
         yield from self._get_wheel_data(context)
 
     def _get_wheel_data(self, context: Context) -> Iterable[tuple[str, Path]]:
+        seen: dict[str, Path] = {}
         for name, paths in context.config.build_config.wheel_data.items():
             for path in paths:
                 relative_to: Path | None = None
@@ -138,7 +139,17 @@ class WheelBuilder(Builder):
                         if relative_to
                         else child.name
                     )
-                    yield self.scheme_path(name, relpath), child
+                    destination = self.scheme_path(name, relpath)
+                    if destination in seen:
+                        if seen[destination] != child:
+                            raise ValueError(
+                                f"Conflicting wheel-data files for {destination!r}: "
+                                f"{seen[destination]} and {child}"
+                            )
+                        # Overlapping patterns may match the same source.
+                        continue
+                    seen[destination] = child
+                    yield destination, child
 
     def build_artifact(
         self, context: Context, files: Iterable[tuple[str, Path]]
