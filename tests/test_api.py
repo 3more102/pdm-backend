@@ -606,3 +606,45 @@ def test_build_wheel_with_license_file(fixture_project: Path, dist: Path) -> Non
     zip_names = get_wheel_names(dist / wheel_name)
     for file in licenses:
         assert f"demo_module-0.1.0.dist-info/licenses/{file}" in zip_names
+
+
+@pytest.mark.parametrize(
+    "name,settings,compressed,expanded",
+    [
+        ("demo-module", {}, "py3-none-any", ["py3-none-any"]),
+        ("demo-package", {}, "py2.py3-none-any", ["py2-none-any", "py3-none-any"]),
+        (
+            "demo-module",
+            {"--plat-name": ["manylinux_2_12_x86", "musllinux_1_1_x86"]},
+            "py3-none-manylinux_2_12_x86.musllinux_1_1_x86",
+            ["py3-none-manylinux_2_12_x86", "py3-none-musllinux_1_1_x86"],
+        ),
+        (
+            "demo-module",
+            {
+                "--python-tag": "py2.py3",
+                "--py-limited-api": "abi3.none",
+                "--build-number": "2",
+            },
+            "py2.py3-abi3.none-any",
+            ["py2-abi3-any", "py2-none-any", "py3-abi3-any", "py3-none-any"],
+        ),
+    ],
+)
+def test_expanded_wheel_metadata_tags(
+    dist: Path, settings: dict, compressed: str, expanded: list[str]
+) -> None:
+    wheel_name = api.build_wheel(dist.as_posix(), config_settings=settings)
+    assert wheel_name.endswith(f"-{compressed}.whl")
+    with zipfile.ZipFile(dist / wheel_name) as zf:
+        metadata_path = next(
+            name for name in zf.namelist() if name.endswith(".dist-info/WHEEL")
+        )
+        metadata = email.message_from_bytes(zf.read(metadata_path))
+        assert metadata.get_all("Tag") == expanded
+        assert metadata["Build"] == settings.get("--build-number")
+    prepared = api.prepare_metadata_for_build_wheel(
+        dist.as_posix(), config_settings=settings
+    )
+    metadata = email.message_from_bytes((dist / prepared / "WHEEL").read_bytes())
+    assert metadata.get_all("Tag") == expanded

@@ -38,7 +38,7 @@ WHEEL_FILE_FORMAT = """\
 Wheel-Version: 1.0
 Generator: pdm-backend ({version})
 Root-Is-Purelib: {is_purelib}
-Tag: {tag}
+{tags}
 """
 
 BUILD_TAG_FORMAT = "Build: {build_number}"
@@ -305,7 +305,11 @@ class WheelBuilder(Builder):
             version = "0.0.0+local"
 
         wheel_metadata = WHEEL_FILE_FORMAT.format(
-            is_purelib=str(is_purelib).lower(), tag=self.tag, version=version
+            is_purelib=str(is_purelib).lower(),
+            tags="\n".join(
+                f"Tag: {tag}" for tag in sorted(map(str, tags.parse_tag(self.tag)))
+            ),
+            version=version,
         )
 
         if self.build_number:
