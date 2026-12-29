@@ -110,7 +110,8 @@ class Config:
         else:
             packages_set = set()
             includes = includes[:]
-            for include in includes[:]:
+            for original_include in includes[:]:
+                include = original_include
                 if include.replace("\\", "/").endswith("/*"):
                     include = include[:-2]
                 if "*" not in include and os.path.isdir(include):
@@ -124,7 +125,7 @@ class Config:
                             .replace("/", "."),
                         )
                     packages_set.update(temp)
-                    includes.remove(include)
+                    includes.remove(original_include)
             packages[:] = list(packages_set)
             for include in includes:
                 for path in glob.glob(include, recursive=True):
