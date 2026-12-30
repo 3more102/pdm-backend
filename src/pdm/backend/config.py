@@ -128,9 +128,12 @@ class Config:
             packages[:] = list(packages_set)
             for include in includes:
                 for path in glob.glob(include, recursive=True):
-                    if "/" not in path.lstrip("./") and path.endswith(".py"):
-                        # Only include top level py modules
-                        py_modules.append(path.lstrip("./")[:-3])
+                    module_path = Path(path)
+                    if is_relative_path(module_path, src_dir):
+                        relative = module_path.relative_to(src_dir)
+                        if len(relative.parts) == 1 and relative.suffix == ".py":
+                            # Top-level modules are relative to package-dir.
+                            py_modules.append(relative.stem)
                 if include.endswith(".py"):
                     continue
                 for package in packages:
