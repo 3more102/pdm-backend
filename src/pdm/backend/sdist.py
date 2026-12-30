@@ -106,6 +106,9 @@ class SdistBuilder(Builder):
 
         with tarfile.open(target, mode="w:gz", format=tarfile.PAX_FORMAT) as tar:
             for relpath, path in files:
+                if relpath == "PKG-INFO":
+                    # The root metadata is generated from the current project.
+                    continue
                 tar_info = tar.gettarinfo(path, pjoin(dist_info, relpath))
                 tar_info = clean_tarinfo(tar_info)
                 if tar_info.isreg():

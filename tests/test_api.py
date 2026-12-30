@@ -606,3 +606,26 @@ def test_build_wheel_with_license_file(fixture_project: Path, dist: Path) -> Non
     zip_names = get_wheel_names(dist / wheel_name)
     for file in licenses:
         assert f"demo_module-0.1.0.dist-info/licenses/{file}" in zip_names
+
+
+@pytest.mark.parametrize("name", ["demo-module"])
+@pytest.mark.parametrize("pattern", ["PKG-INFO", "PKG-*", "./PKG-INFO"])
+def test_sdist_regenerates_root_pkg_info(
+    fixture_project: Path, dist: Path, pattern: str
+) -> None:
+    project = fixture_project / "pyproject.toml"
+    with project.open("a") as f:
+        f.write(f'\n[tool.pdm.build]\nsource-includes = ["{pattern}", "nested"]\n')
+    (fixture_project / "PKG-INFO").write_text("stale metadata")
+    (fixture_project / "nested").mkdir()
+    (fixture_project / "nested" / "PKG-INFO").write_text("nested payload")
+
+    archive = dist / api.build_sdist(dist.as_posix())
+    root = "demo_module-0.1.0"
+    with tarfile.open(archive) as tar:
+        names = tar.getnames()
+        assert names.count(f"{root}/PKG-INFO") == 1
+        generated = tar.extractfile(f"{root}/PKG-INFO")
+        nested = tar.extractfile(f"{root}/nested/PKG-INFO")
+        assert generated is not None and b"Name: demo-module" in generated.read()
+        assert nested is not None and nested.read() == b"nested payload"
