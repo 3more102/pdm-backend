@@ -440,6 +440,10 @@ def test_build_wheel_preserve_permission(dist: Path) -> None:
         ("0", (1980, 1, 1, 0, 0, 0)),
         ("nan", (2016, 1, 1, 0, 0, 0)),
         ("1580601700", (2020, 2, 2, 0, 1, 40)),
+        ("4354819199", (2107, 12, 31, 23, 59, 58)),
+        ("4354819200", (2107, 12, 31, 23, 59, 58)),
+        ("100000000000000000000", (2107, 12, 31, 23, 59, 58)),
+        ("-100000000000000000000", (1980, 1, 1, 0, 0, 0)),
     ],
 )
 def test_build_wheel_respects_source_date_epoch(
@@ -454,8 +458,8 @@ def test_build_wheel_respects_source_date_epoch(
     importlib.reload(wheel)
     wheel_name = api.build_wheel(dist.as_posix())
     with zipfile.ZipFile(dist / wheel_name) as zf:
-        zip_info = zf.getinfo("demo_package-0.1.0.dist-info/WHEEL")
-        assert zip_info.date_time == expected_date_time
+        for zip_info in zf.infolist():
+            assert zip_info.date_time == expected_date_time
 
 
 @pytest.mark.usefixtures("scm")

@@ -8,10 +8,10 @@ import posixpath
 import shutil
 import stat
 import tempfile
-import time
 import zipfile
 from base64 import urlsafe_b64encode
 from collections.abc import Iterable, Mapping
+from datetime import datetime, timedelta
 from importlib.metadata import version as get_version
 from pathlib import Path
 from typing import IO, Any, NamedTuple, cast
@@ -45,12 +45,19 @@ BUILD_TAG_FORMAT = "Build: {build_number}"
 
 # Fix the date time for reproducible builds
 try:
-    _env_date = time.gmtime(int(os.environ["SOURCE_DATE_EPOCH"]))[:6]
+    _epoch = int(os.environ["SOURCE_DATE_EPOCH"])
 except (ValueError, KeyError):
     ZIPINFO_DATE_TIME = (2016, 1, 1, 0, 0, 0)
 else:
-    # `zipfile.ZipInfo` does not support timestamps before 1980
-    ZIPINFO_DATE_TIME = max(_env_date, (1980, 1, 1, 0, 0, 0))
+    # ZIP timestamps use years 1980 through 2107, with two-second resolution.
+    # Clamp the UNIX seconds before conversion, then use calendar arithmetic
+    # instead of platform-dependent time_t conversion.
+    _min_epoch = 315532800  # 1980-01-01 00:00:00 UTC
+    _max_epoch = 4354819198  # 2107-12-31 23:59:58 UTC
+    _env_date = datetime(1970, 1, 1) + timedelta(
+        seconds=min(max(_epoch, _min_epoch), _max_epoch)
+    )
+    ZIPINFO_DATE_TIME = _env_date.timetuple()[:6]
 
 
 def _open_for_write(path: str | Path) -> IO[str]:
