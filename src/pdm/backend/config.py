@@ -191,9 +191,11 @@ class BuildConfig(Table):
     def _get_default_package_dir(self) -> str:
         if (
             self.root.joinpath("src").is_dir()
-            and not self.includes
-            # the first path part must not be a wildcard
-            or any(is_relative_path(Path(p), Path("src")) for p in self.includes)
+            and (
+                not self.includes
+                # the first path part must not be a wildcard
+                or any(is_relative_path(Path(p), Path("src")) for p in self.includes)
+            )
             and "src" not in self.excludes
             and "src/" not in self.excludes
         ):
