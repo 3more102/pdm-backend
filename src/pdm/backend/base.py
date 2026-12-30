@@ -122,6 +122,10 @@ class Builder:
             try:
                 yield cast(BuildHookInterface, hook())  # for a hook class
             except TypeError:
+                # A hook class must be instantiated successfully; its constructor
+                # error must not be mistaken for a non-callable hook object.
+                if isinstance(hook, type):
+                    raise
                 yield cast(BuildHookInterface, hook)  # for a hook module
         local_hook = self.config.build_config.custom_hook
         if local_hook is not None:
