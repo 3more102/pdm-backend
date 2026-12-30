@@ -134,14 +134,21 @@ class Config:
                 if include.endswith(".py"):
                     continue
                 for package in packages:
-                    relpath = os.path.relpath(include, package)
-                    if not relpath.startswith(".."):
-                        package_data.setdefault(package, []).append(relpath)
-            for exclude in excludes:
-                for package in packages:
-                    relpath = os.path.relpath(exclude, package)
-                    if not relpath.startswith(".."):
-                        exclude_package_data.setdefault(package, []).append(relpath)
+                    package_path = src_dir.joinpath(*package.split("."))
+                    relpath = Path(os.path.relpath(include, package_path))
+                    if not relpath.parts or relpath.parts[0] != os.pardir:
+                        package_data.setdefault(package, []).append(relpath.as_posix())
+        # Exclusions apply to discovered and explicitly included packages alike.
+        # Setuptools expects paths relative to each physical package directory,
+        # not its import name (which can contain dots or live under package-dir).
+        for exclude in excludes:
+            for package in packages:
+                package_path = src_dir.joinpath(*package.split("."))
+                relpath = Path(os.path.relpath(exclude, package_path))
+                if not relpath.parts or relpath.parts[0] != os.pardir:
+                    exclude_package_data.setdefault(package, []).append(
+                        relpath.as_posix()
+                    )
         if packages and py_modules:
             raise ConfigError("Can't specify packages and py_modules at the same time.")
         return {
