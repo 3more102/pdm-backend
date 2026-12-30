@@ -98,7 +98,7 @@ class Builder:
         config_settings: Mapping[str, Any] | None = None,
     ) -> None:
         self._old_cwd: str | None = None
-        self.location = Path(location)
+        self.location = Path(location).absolute()
         self.config = Config.from_pyproject(self.location)
         self.config_settings = dict(config_settings or {})
         self._hooks = list(self.get_hooks())
