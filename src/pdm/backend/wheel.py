@@ -341,4 +341,7 @@ class WheelBuilder(Builder):
                 relpath = posixpath.join(
                     dist_info_name, Path(root, file).relative_to(path).as_posix()
                 )
+                if relpath == f"{dist_info_name}/RECORD":
+                    # RECORD is regenerated from the files in the final wheel.
+                    continue
                 yield relpath, Path(root, file)
