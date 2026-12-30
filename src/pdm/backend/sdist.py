@@ -8,6 +8,7 @@ from io import BytesIO
 from itertools import dropwhile
 from pathlib import Path
 from posixpath import join as pjoin
+from tempfile import TemporaryDirectory
 from typing import Any
 
 from pdm.backend._vendor.packaging.utils import canonicalize_name
@@ -104,22 +105,25 @@ class SdistBuilder(Builder):
 
         target = context.dist_dir / f"{dist_info}.tar.gz"
 
-        with tarfile.open(target, mode="w:gz", format=tarfile.PAX_FORMAT) as tar:
-            for relpath, path in files:
-                tar_info = tar.gettarinfo(path, pjoin(dist_info, relpath))
-                tar_info = clean_tarinfo(tar_info)
-                if tar_info.isreg():
-                    with path.open("rb") as f:
-                        tar.addfile(tar_info, f)
-                else:
-                    tar.addfile(tar_info)
-                self._show_add_file(relpath, path)
+        with TemporaryDirectory(dir=context.dist_dir) as staging:
+            staged = Path(staging) / target.name
+            with tarfile.open(staged, mode="w:gz", format=tarfile.PAX_FORMAT) as tar:
+                for relpath, path in files:
+                    tar_info = tar.gettarinfo(path, pjoin(dist_info, relpath))
+                    tar_info = clean_tarinfo(tar_info)
+                    if tar_info.isreg():
+                        with path.open("rb") as f:
+                            tar.addfile(tar_info, f)
+                    else:
+                        tar.addfile(tar_info)
+                    self._show_add_file(relpath, path)
 
-            pkg_info = str(self._package_metadata.as_rfc822()).encode("utf-8")
-            tar_info = tarfile.TarInfo(pjoin(dist_info, "PKG-INFO"))
-            tar_info.size = len(pkg_info)
-            tar_info = clean_tarinfo(tar_info)
-            tar.addfile(tar_info, BytesIO(pkg_info))
-            self._show_add_file("PKG-INFO", Path("PKG-INFO"))
+                pkg_info = str(self._package_metadata.as_rfc822()).encode("utf-8")
+                tar_info = tarfile.TarInfo(pjoin(dist_info, "PKG-INFO"))
+                tar_info.size = len(pkg_info)
+                tar_info = clean_tarinfo(tar_info)
+                tar.addfile(tar_info, BytesIO(pkg_info))
+                self._show_add_file("PKG-INFO", Path("PKG-INFO"))
+            os.replace(staged, target)
 
         return target
