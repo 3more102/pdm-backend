@@ -1,4 +1,5 @@
 import shutil
+import sys
 from unittest.mock import Mock
 
 import pytest
@@ -47,3 +48,31 @@ def test_load_hooks(project_with_hooks, caplog: pytest.LogCaptureFixture):
         assert f"Hook{num} build initialize called" in messages
         assert f"Hook{num} build update files called" in messages
         assert f"Hook{num} build finalize called" in messages
+
+
+@pytest.mark.parametrize(
+    "hook_text, exception",
+    [
+        ("raise RuntimeError('hook failed')", RuntimeError),
+        ("def invalid(:\n    pass", SyntaxError),
+        ("import nonexistent_test_hook_dependency_32476", ModuleNotFoundError),
+        ("", None),
+    ],
+)
+def test_local_hook_import_restores_sys_path(tmp_path, hook_text, exception):
+    project = tmp_path / "demo"
+    project.mkdir()
+    project.joinpath("pyproject.toml").write_text(
+        '[project]\nname = "demo"\nversion = "1.0"\n', encoding="utf-8"
+    )
+    project.joinpath("pdm_build.py").write_text(hook_text, encoding="utf-8")
+    previous_path = sys.path[:]
+    try:
+        if exception is None:
+            WheelBuilder(project)
+        else:
+            with pytest.raises(exception):
+                WheelBuilder(project)
+        assert sys.path == previous_path
+    finally:
+        sys.path[:] = previous_path

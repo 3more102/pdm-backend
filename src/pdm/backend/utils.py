@@ -154,12 +154,12 @@ def import_module_at_path(
     spec = importlib.util.spec_from_file_location(module_name, src_path)
     if spec is None:
         raise ValueError(f"Could not import module {module_name} from {src_path}")
-    if context is not None:
-        sys.path.insert(0, str(context.absolute()))
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)  # type: ignore
-    if context is not None:
-        sys.path.pop(0)
+    if context is None:
+        spec.loader.exec_module(module)  # type: ignore
+    else:
+        with patch_sys_path(context.absolute()):
+            spec.loader.exec_module(module)  # type: ignore
     return module
 
 
