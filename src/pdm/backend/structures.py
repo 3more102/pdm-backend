@@ -49,4 +49,4 @@ class FileMap(MutableMapping[str, Path]):
         self.__data[self.__normalize_path(key)] = value
 
     def __delitem__(self, key: str, /) -> None:
-        del self.__data[key]
+        del self.__data[self.__normalize_path(key)]
