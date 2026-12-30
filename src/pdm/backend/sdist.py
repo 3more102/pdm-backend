@@ -69,19 +69,36 @@ class SdistBuilder(Builder):
             else:
                 value["file"] = path
 
+        def metadata_path(source: Path) -> str:
+            path = Path(self._normalize_file_path(source))
+            candidate = path.as_posix()
+            index = 0
+            while candidate in collected and os.path.abspath(
+                collected[candidate]
+            ) != os.path.abspath(source):
+                index += 1
+                candidate = path.with_name(
+                    f"{path.stem}-{index}{path.suffix}"
+                ).as_posix()
+            return candidate
+
         def gen_additional_files() -> Iterable[tuple[str, Path]]:
             if local_hook := self.config.build_config.custom_hook:
                 yield local_hook, self.location / local_hook
             if metadata.readme and metadata.readme.file:
-                path = self._normalize_file_path(metadata.readme.file)
+                path = metadata_path(metadata.readme.file)
                 set_file_reference("readme", path)
                 yield path, metadata.readme.file
             license_file = getattr(metadata.license, "file", None)
             for file in self.find_license_files(metadata):
                 source = self.location / file
-                path = self._normalize_file_path(source)
                 if license_file is not None and source == license_file:
+                    path = metadata_path(source)
                     set_file_reference("license", path)
+                else:
+                    # Other license files are selected by their original
+                    # patterns, not by a rewritten single-file reference.
+                    path = self._normalize_file_path(source)
                 yield path, source
 
         for path, source in gen_additional_files():
