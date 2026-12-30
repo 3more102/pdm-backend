@@ -145,6 +145,12 @@ class SetuptoolsBuildHook:
                     _format_list(cast("list[str]", package_paths["packages"]), 8)
                 )
             )
+        if package_paths["py_modules"]:
+            extra.append(
+                "    'py_modules': {},\n".format(
+                    _format_list(cast("list[str]", package_paths["py_modules"]), 8)
+                )
+            )
         if package_paths["package_dir"]:
             extra.append(
                 "    'package_dir': {!r},\n".format(package_paths["package_dir"])
