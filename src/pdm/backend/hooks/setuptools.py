@@ -91,9 +91,12 @@ class SetuptoolsBuildHook:
             except subprocess.CalledProcessError as e:
                 raise BuildError(f"Error occurs when running {build_args}:\n{e}")
             lib_dir = next(Path(temp_dir).glob("lib.*"), None)
-            if not lib_dir:
+            if lib_dir is None:
+                # Pure setuptools builds write to lib/ rather than lib.<platform>/.
+                lib_dir = Path(temp_dir) / "lib"
+            if not lib_dir.is_dir():
                 return
-            # copy the files under temp_dir/lib.* to context.build_dir
+            # Copy generated files from the selected setuptools build library.
             _recursive_copy_files(lib_dir, build_dir)
 
     def _build_inplace(self, context: Context) -> None:
