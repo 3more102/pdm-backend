@@ -125,7 +125,7 @@ class Config:
                         )
                     packages_set.update(temp)
                     includes.remove(include)
-            packages[:] = list(packages_set)
+            packages[:] = sorted(packages_set)
             for include in includes:
                 for path in glob.glob(include, recursive=True):
                     if "/" not in path.lstrip("./") and path.endswith(".py"):
