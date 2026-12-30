@@ -8,6 +8,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import cast
 
@@ -83,8 +85,10 @@ class SetuptoolsBuildHook:
 
     def _build_lib(self, context: Context) -> None:
         build_dir = context.ensure_build_dir()
-        setup_py = self.ensure_setup_py(context)
-        with tempfile.TemporaryDirectory(prefix="pdm-build-") as temp_dir:
+        with (
+            self._build_setup_py(context) as setup_py,
+            tempfile.TemporaryDirectory(prefix="pdm-build-") as temp_dir,
+        ):
             build_args = [sys.executable, str(setup_py), "build", "-b", temp_dir]
             try:
                 subprocess.check_call(build_args)
@@ -97,12 +101,25 @@ class SetuptoolsBuildHook:
             _recursive_copy_files(lib_dir, build_dir)
 
     def _build_inplace(self, context: Context) -> None:
-        setup_py = self.ensure_setup_py(context)
-        build_args = [sys.executable, str(setup_py), "build_ext", "--inplace"]
+        with self._build_setup_py(context) as setup_py:
+            build_args = [sys.executable, str(setup_py), "build_ext", "--inplace"]
+            try:
+                subprocess.check_call(build_args)
+            except subprocess.CalledProcessError as e:
+                raise BuildError(f"Error occurs when running {build_args}:\n{e}")
+
+    @contextmanager
+    def _build_setup_py(self, context: Context) -> Iterator[Path]:
+        # A generated setup.py contains the current pickled build context. Do
+        # not reuse it on later builds in the same process, or register an
+        # atexit callback that could remove a subsequently created user file.
+        generated = not context.root.joinpath("setup.py").is_file()
+        setup_py = self.ensure_setup_py(context, clean=False)
         try:
-            subprocess.check_call(build_args)
-        except subprocess.CalledProcessError as e:
-            raise BuildError(f"Error occurs when running {build_args}:\n{e}")
+            yield setup_py
+        finally:
+            if generated:
+                setup_py.unlink(missing_ok=True)
 
     def ensure_setup_py(self, context: Context, clean: bool = True) -> Path:
         """Ensures the requirement has a setup.py ready."""
