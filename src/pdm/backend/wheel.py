@@ -130,7 +130,11 @@ class WheelBuilder(Builder):
                 relative_to: Path | None = None
                 if not isinstance(path, str):
                     if path.get("relative-to"):
-                        relative_to = context.root / path["relative-to"]
+                        base = Path(path["relative-to"])
+                        if base.parts and base.parts[0] == "${BUILD_DIR}":
+                            relative_to = context.build_dir.joinpath(*base.parts[1:])
+                        else:
+                            relative_to = context.root / base
                     path = path["path"]
                 for child in context.expand_paths(path):
                     relpath = (
