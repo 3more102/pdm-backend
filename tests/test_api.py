@@ -55,8 +55,8 @@ def test_build_single_module(dist: Path) -> None:
 
 
 @pytest.mark.parametrize("name", ["demo-module"])
-def test_build_single_module_with_build_number(dist: Path) -> None:
-    build_number = "20231241"
+@pytest.mark.parametrize("build_number", ["20231241", "1debug", "2_rc"])
+def test_build_single_module_with_build_number(dist: Path, build_number: str) -> None:
     wheel_name = api.build_wheel(
         dist.as_posix(),
         config_settings={"--build-number": build_number},
@@ -606,3 +606,13 @@ def test_build_wheel_with_license_file(fixture_project: Path, dist: Path) -> Non
     zip_names = get_wheel_names(dist / wheel_name)
     for file in licenses:
         assert f"demo_module-0.1.0.dist-info/licenses/{file}" in zip_names
+
+
+@pytest.mark.parametrize("name", ["demo-module"])
+@pytest.mark.parametrize("build_number", ["1-dev", "1-", "12-debug-2"])
+def test_build_rejects_hyphen_in_build_number(dist: Path, build_number: str) -> None:
+    with pytest.raises(ValueError, match="Invalid build number"):
+        api.build_wheel(
+            dist.as_posix(), config_settings={"--build-number": build_number}
+        )
+    assert not list(dist.glob("*.whl"))

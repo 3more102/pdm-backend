@@ -194,7 +194,7 @@ class WheelBuilder(Builder):
         if cmd not in self.config_settings:
             return None
         build_number = self.config_settings[cmd]
-        if not _build_tag_regex.match(build_number):
+        if "-" in build_number or not _build_tag_regex.match(build_number):
             raise ValueError(
                 f"Invalid build number: {build_number}, please refer to PEP 427"
             )
