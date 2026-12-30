@@ -264,6 +264,10 @@ class Builder:
             if not p.is_file():
                 continue
             rel_path = p.absolute().relative_to(context.build_dir).as_posix()
+            # The build directory's own ignore marker is bookkeeping, not output.
+            # Preserve explicitly selected source files and custom generated data.
+            if rel_path == ".gitignore" and p.read_bytes() in (b"*\n", b"*\r\n"):
+                continue
             if not self._is_excluded(rel_path, excludes):
                 files[rel_path] = p
         return files
