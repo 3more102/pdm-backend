@@ -105,7 +105,7 @@ class WheelBuilder(Builder):
         return self._write_dist_info(Path(metadata_directory))
 
     def _collect_files(self, context: Context) -> FileMap:
-        package_dir = self.config.build_config.package_dir
+        package_dir = Path(self.config.build_config.package_dir).as_posix()
         result = FileMap()
 
         def clean_prefix(relpath: str) -> str:
